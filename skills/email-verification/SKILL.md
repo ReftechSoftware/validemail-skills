@@ -33,7 +33,7 @@ Two mistakes to avoid:
 - **`Unknown` is not a bad address.** `IsValid` is false for it too, so `if (!result.IsValid) reject()` turns real people away. Test `State` first.
 - **A failed request says nothing about the address.** When the API is out of reach, credits have run out or a rate limit is hit, let the person continue.
 
-Other useful fields: `Disposable` (a throwaway address), `Role` (a shared inbox such as info@), `AcceptAll` (the domain accepts every address, so the mailbox cannot be confirmed) and `Reason`. Whether to refuse disposable addresses is the user's choice: ask, or accept them and say so at the end.
+Other useful fields: `Disposable` (a throwaway address), `Role` (a shared inbox such as info@), `AcceptAll` (the domain accepts every address; `Score` is 60 or less unless this exact mailbox was confirmed another way, so the table above still applies) and `Reason`. Whether to refuse disposable addresses is the user's choice: ask, or accept them and say so at the end.
 
 ## Check one address
 
