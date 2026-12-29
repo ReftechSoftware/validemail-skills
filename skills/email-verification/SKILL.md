@@ -25,7 +25,7 @@ Checking the format of an address, or that it has an "@", does not tell you that
 | Result | Meaning | On a sign-up form | Before sending to a list |
 |---|---|---|---|
 | `State` is `Not Deliverable` or `INVALID EMAIL FORMAT` | Cannot receive mail | Ask for another address | Leave it out |
-| `IsValid` is true and `Score` is 80 or more | Can receive mail | Accept | Send |
+| `State` is `Deliverable`, `IsValid` is true and `Score` is 80 or more | Can receive mail | Accept | Send |
 | Anything else, including `Unknown` | Not certain | Accept, and check again later | Hold back, or send with care |
 
 Two mistakes to avoid:
@@ -52,7 +52,7 @@ export async function canReceiveMail(email) {
     client ??= new ValidEmail(process.env.VALIDEMAIL_API_KEY, { timeoutMs: 15000 });
     const result = await client.verify(email, { maxWaitSeconds: 0 });
     if (['Not Deliverable', 'INVALID EMAIL FORMAT'].includes(result.State)) return 'no';
-    return result.IsValid && result.Score >= 80 ? 'yes' : 'not certain';
+    return result.State === 'Deliverable' && result.IsValid && result.Score >= 80 ? 'yes' : 'not certain';
   } catch (error) {
     // The check failed, not the address. Without an API key, the client throws a TypeError.
     console.error('Email check failed:', error instanceof ValidEmailError ? error.code : error.message);
@@ -69,7 +69,7 @@ from validemail_client import ValidEmail, ValidEmailError
 
 def can_receive_mail(email):
     """Returns "yes", "no" or "not certain". Refuse the address only on "no"."""
-    key = os.environ.get("VALIDEMAIL_API_KEY")
+    key = os.environ.get("VALIDEMAIL_API_KEY", "").strip()
     if not key:
         print("Email check skipped: VALIDEMAIL_API_KEY is not set")
         return "not certain"
@@ -80,7 +80,8 @@ def can_receive_mail(email):
         return "not certain"  # the check failed, not the address
     if result["State"] in ("Not Deliverable", "INVALID EMAIL FORMAT"):
         return "no"
-    return "yes" if result["IsValid"] and result["Score"] >= 80 else "not certain"
+    good = result["State"] == "Deliverable" and result["IsValid"] and result["Score"] >= 80
+    return "yes" if good else "not certain"
 ```
 
 **PHP:** `composer require validemail/client`, then `(new ValidEmail\Client(getenv('VALIDEMAIL_API_KEY')))->verify($email, maxWait: 0)`. Errors: `ValidEmail\ValidEmailException`.
@@ -114,14 +115,19 @@ Test a good address, `Not Deliverable`, `Unknown`, and a failed request. Error c
 Up to 40,000 addresses at a time. Run it in a script or a background job: a list can take minutes or longer. Python, PHP and Ruby have this in their packages:
 
 ```python
+import os
+from collections import Counter
+from validemail_client import ValidEmail
+
 client = ValidEmail(os.environ["VALIDEMAIL_API_KEY"])
 bulk_id = client.submit_list(emails, "October sign-ups")
 print("List", bulk_id)  # keep it: you can come back for the results later
 client.wait_for_list(bulk_id, on_progress=lambda s: print(s["processed"], "of", s["total"]))
-for row in client.get_list_results(bulk_id):
-    print(row["Email"], row["State"], row["Score"])  # every value is text
+rows = list(client.get_list_results(bulk_id))  # each row has Email, State, Score; every value is text
+print(Counter(row["State"] for row in rows))
 ```
 
+- Print totals only, as above. If the user wants a result per address, save the rows where they say, not in a log.
 - `client.get_balance()` is free. Compare it with the size of the list first.
 - Never submit a list twice because of a lost connection. It may have arrived, and each address costs a credit. Look in the dashboard first.
 - Node.js and other languages: use the bulk calls described at https://validemail.net/Docs/api-bulk. They take the key as `key`, not `token`.
