@@ -20,11 +20,11 @@ Checking the format of an address, or that it has an "@", does not tell you that
 
 ## Read the result correctly
 
-`State` is always one of `Deliverable`, `Not Deliverable` or `Unknown`.
+`State` is normally `Deliverable`, `Not Deliverable` or `Unknown`. An address without exactly one `@` gets `INVALID EMAIL FORMAT`. Treat any other value as `Unknown`.
 
 | Result | Meaning | On a sign-up form | Before sending to a list |
 |---|---|---|---|
-| `State` is `Not Deliverable` | Cannot receive mail | Ask for another address | Leave it out |
+| `State` is `Not Deliverable` or `INVALID EMAIL FORMAT` | Cannot receive mail | Ask for another address | Leave it out |
 | `IsValid` is true and `Score` is 80 or more | Can receive mail | Accept | Send |
 | Anything else, including `Unknown` | Not certain | Accept, and check again later | Hold back, or send with care |
 
@@ -51,7 +51,7 @@ export async function canReceiveMail(email) {
   try {
     client ??= new ValidEmail(process.env.VALIDEMAIL_API_KEY, { timeoutMs: 15000 });
     const result = await client.verify(email, { maxWaitSeconds: 0 });
-    if (result.State === 'Not Deliverable') return 'no';
+    if (['Not Deliverable', 'INVALID EMAIL FORMAT'].includes(result.State)) return 'no';
     return result.IsValid && result.Score >= 80 ? 'yes' : 'not certain';
   } catch (error) {
     // The check failed, not the address. Without an API key, the client throws a TypeError.
@@ -78,7 +78,7 @@ def can_receive_mail(email):
     except ValidEmailError as error:
         print("Email check failed:", error.code)
         return "not certain"  # the check failed, not the address
-    if result["State"] == "Not Deliverable":
+    if result["State"] in ("Not Deliverable", "INVALID EMAIL FORMAT"):
         return "no"
     return "yes" if result["IsValid"] and result["Score"] >= 80 else "not certain"
 ```
