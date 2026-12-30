@@ -92,8 +92,9 @@ A wait of 0 suits a form: there is no second request, and the answer may be `Unk
 
 **Any other language:** `GET https://api.validemail.net/?email=<url-encoded address>&token=<key>`
 
-- Check the HTTP status first. Only 200 carries a result. 402 means no credits, 429 means too many requests (wait for `Retry-After`), 401 means a wrong key.
-- When `RetryAfterSeconds` is set, wait that long and repeat the same request. This does not use another credit.
+- Check the HTTP status first. Only 200 carries a result. 402 means no credits, 429 means too many requests, 401 means a wrong key.
+- **On a sign-up form,** send one request with a time limit of about 15 seconds, and never make the visitor wait for a second one. When `RetryAfterSeconds` is set, or the request fails or takes too long, treat the address as not certain: accept it and check again later.
+- **In a script or background job,** when `RetryAfterSeconds` is set, wait that long and repeat the same request. Repeating it then does not use another credit. After a 429, wait for `Retry-After`.
 - The key is part of the address, so keep full request addresses out of logs.
 
 **On a public form,** check the format first and limit how often one visitor can submit. Otherwise a bot can use up the credits.
